@@ -245,4 +245,27 @@ void main() {
     expect(status(tester), contains('4画'));
     expect(progress(tester), 'みつけた かず: 0 / 3');
   });
+
+  testWidgets('「全画を選択」で全部選び、「全画を解除」で全部外す', (tester) async {
+    await openPuzzle(tester, 30446); // 目（5画）
+    final button = find.byKey(const ValueKey('select-all'));
+    expect(find.text('全画を選択'), findsOneWidget);
+
+    await tester.tap(button);
+    await tester.pump();
+    expect(status(tester), 'えらんだ画: 1, 2, 3, 4, 5');
+    expect(find.text('全画を解除'), findsOneWidget);
+
+    await tester.tap(button);
+    await tester.pump();
+    expect(status(tester), contains('5画'));
+    expect(find.text('全画を選択'), findsOneWidget);
+
+    // 全部選んで「けってい」→ 字そのもの（目）が見つかる
+    await tester.tap(button);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('check-button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('found-30446')), findsOneWidget);
+  });
 }

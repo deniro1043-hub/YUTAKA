@@ -17,9 +17,17 @@ class StrokeSelectionNotifier extends Notifier<Set<int>> {
   }
 
   void clear() => state = const {};
+
+  /// 全部選ばれていれば全部外し、そうでなければ全部選ぶ（「全画を選択／解除」ボタン）。
+  void toggleAll(Iterable<int> allIds) {
+    final all = allIds.toSet();
+    state = state.length == all.length && state.containsAll(all)
+        ? const {}
+        : all;
+  }
 }
 
-final strokeSelectionProvider =
-    NotifierProvider.autoDispose.family<StrokeSelectionNotifier, Set<int>, String>(
-  StrokeSelectionNotifier.new,
-);
+final strokeSelectionProvider = NotifierProvider.autoDispose
+    .family<StrokeSelectionNotifier, Set<int>, String>(
+      StrokeSelectionNotifier.new,
+    );

@@ -19,7 +19,5 @@ class FoundPartsNotifier extends Notifier<List<String>> {
   void reset() => state = const [];
 }
 
-final foundPartsProvider =
-    NotifierProvider.autoDispose.family<FoundPartsNotifier, List<String>, String>(
-  FoundPartsNotifier.new,
-);
+final foundPartsProvider = NotifierProvider.autoDispose
+    .family<FoundPartsNotifier, List<String>, String>(FoundPartsNotifier.new);

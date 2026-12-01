@@ -46,7 +46,10 @@ class PuzzleScreen extends ConsumerWidget {
               nextKanji: catalog.value!.nextStage(puzzle),
             );
     }
-    return Scaffold(appBar: AppBar(title: const Text('もんだい')), body: body);
+    return Scaffold(
+      appBar: AppBar(title: const Text('もんだい')),
+      body: body,
+    );
   }
 }
 
@@ -98,8 +101,9 @@ class _PuzzleBodyState extends ConsumerState<_PuzzleBody>
 
   /// 部品を全部見つけたらクリア（2026-11-27 決定）。記録して結果を表示する。
   Future<void> _onCleared() async {
-    final firstTime =
-        await ref.read(progressProvider.notifier).markCleared(_character);
+    final firstTime = await ref
+        .read(progressProvider.notifier)
+        .markCleared(_character);
     if (!mounted) return;
     await showDialog<void>(
       context: context,
@@ -177,8 +181,9 @@ class _PuzzleBodyState extends ConsumerState<_PuzzleBody>
                                 ? _lastFound!.strokeIds.toSet()
                                 : const {},
                             onStrokeTap: ref
-                                .read(strokeSelectionProvider(_character)
-                                    .notifier)
+                                .read(
+                                  strokeSelectionProvider(_character).notifier,
+                                )
                                 .toggle,
                             showGrid: true,
                           ),
@@ -215,8 +220,8 @@ class _PuzzleBodyState extends ConsumerState<_PuzzleBody>
                   onPressed: ids.isEmpty
                       ? null
                       : ref
-                          .read(strokeSelectionProvider(_character).notifier)
-                          .clear,
+                            .read(strokeSelectionProvider(_character).notifier)
+                            .clear,
                   child: const Text('えらびなおす'),
                 ),
                 const SizedBox(width: 12),
@@ -228,7 +233,14 @@ class _PuzzleBodyState extends ConsumerState<_PuzzleBody>
               ],
             ),
             const SizedBox(height: 16),
-            _FoundList(found: found, total: total),
+            _FoundList(
+              found: found,
+              total: total,
+              allSelected: selected.length == widget.glyph.strokeCount,
+              onSelectAll: () => ref
+                  .read(strokeSelectionProvider(_character).notifier)
+                  .toggleAll([for (final s in widget.glyph.strokes) s.id]),
+            ),
           ],
         ),
       ),
@@ -296,53 +308,105 @@ class _DiscoveryBadge extends ConsumerWidget {
 }
 
 /// 発見リスト（見つけた部品漢字と、残りの数の「？」）。
+/// 発見リスト。真ん中に「全画を選択／全画を解除」ボタンを置く（2026-12-01 ユーザー指示）。
 class _FoundList extends ConsumerWidget {
-  const _FoundList({required this.found, required this.total});
+  const _FoundList({
+    required this.found,
+    required this.total,
+    required this.allSelected,
+    required this.onSelectAll,
+  });
 
   final List<String> found;
   final int total;
 
+  /// 全部の画が選ばれているか（ボタンの文字が「全画を解除」になる）。
+  final bool allSelected;
+  final VoidCallback onSelectAll;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: WrapAlignment.center,
-      children: [
-        for (final part in found)
-          _slot(
-            scheme,
-            key: ValueKey('found-${part.runes.first}'),
-            child: switch (ref.watch(glyphProvider(part))) {
-              AsyncData(:final value) => KanjiStrokeView(glyph: value),
-              _ => const SizedBox.shrink(),
-            },
-          ),
-        for (var i = found.length; i < total; i++)
-          _slot(
-            scheme,
-            child: Center(
-              child: Text('？',
-                  style: TextStyle(fontSize: 22, color: scheme.outline)),
-            ),
-          ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          _build(context, ref, constraints.maxWidth),
     );
   }
 
-  Widget _slot(ColorScheme scheme, {Key? key, required Widget child}) =>
-      Container(
-        key: key,
-        width: 52,
-        height: 52,
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          border: Border.all(color: scheme.outlineVariant),
-          borderRadius: BorderRadius.circular(10),
+  /// ボタンの幅（目安）と、枠どうしの間隔。
+  static const _buttonWidth = 92.0;
+  static const _spacing = 8.0;
+
+  Widget _build(BuildContext context, WidgetRef ref, double maxWidth) {
+    final scheme = Theme.of(context).colorScheme;
+    // 枠とボタンが1列に収まるよう、枠の大きさを画面幅に合わせて縮める（36〜52）。
+    final slotSize = total == 0
+        ? 52.0
+        : ((maxWidth - _buttonWidth - _spacing * total) / total).clamp(
+            36.0,
+            52.0,
+          );
+    final slots = <Widget>[
+      for (final part in found)
+        _slot(
+          scheme,
+          slotSize,
+          key: ValueKey('found-${part.runes.first}'),
+          child: switch (ref.watch(glyphProvider(part))) {
+            AsyncData(:final value) => KanjiStrokeView(glyph: value),
+            _ => const SizedBox.shrink(),
+          },
         ),
-        child: child,
-      );
+      for (var i = found.length; i < total; i++)
+        _slot(
+          scheme,
+          slotSize,
+          child: Center(
+            child: Text(
+              '？',
+              style: TextStyle(fontSize: 22, color: scheme.outline),
+            ),
+          ),
+        ),
+    ];
+    final button = SizedBox(
+      height: slotSize,
+      width: _buttonWidth,
+      child: FilledButton.tonal(
+        key: const ValueKey('select-all'),
+        onPressed: onSelectAll,
+        style: FilledButton.styleFrom(
+          padding: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        child: FittedBox(child: Text(allSelected ? '全画を解除' : '全画を選択')),
+      ),
+    );
+    return Wrap(
+      spacing: _spacing,
+      runSpacing: _spacing,
+      alignment: WrapAlignment.center,
+      children: [...slots]..insert(slots.length ~/ 2, button),
+    );
+  }
+
+  Widget _slot(
+    ColorScheme scheme,
+    double size, {
+    Key? key,
+    required Widget child,
+  }) => Container(
+    key: key,
+    width: size,
+    height: size,
+    padding: EdgeInsets.all(size * 0.12),
+    decoration: BoxDecoration(
+      border: Border.all(color: scheme.outlineVariant),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: child,
+  );
 }
 
 /// クリア時の結果表示（仕様 24 / 25: ResultDialog）。
@@ -378,9 +442,9 @@ class ResultDialog extends ConsumerWidget {
               Text(
                 'クリア！',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF2EAD4B),
-                    ),
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF2EAD4B),
+                ),
               ),
               const SizedBox(height: 12),
               SizedBox(
