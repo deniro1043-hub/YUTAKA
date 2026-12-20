@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/theme.dart';
 import 'glyph_repository.dart';
 import 'kanji_stroke_view.dart';
 
@@ -19,14 +20,14 @@ class KanjiTile extends ConsumerWidget {
   final String character;
   final VoidCallback? onTap;
 
-  /// クリア済みの印（緑の枠とチェック）を付ける。
+  /// クリア済みの印（金の枠とチェック）を付ける。
   final bool cleared;
   final bool hidden;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    const green = Color(0xFF2EAD4B);
+    const gold = Taisho.kin;
     Widget child;
     if (hidden) {
       child = Center(
@@ -44,7 +45,7 @@ class KanjiTile extends ConsumerWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: cleared
-            ? const BorderSide(color: green, width: 3)
+            ? const BorderSide(color: gold, width: 3)
             : BorderSide.none,
       ),
       child: InkWell(
@@ -56,7 +57,7 @@ class KanjiTile extends ConsumerWidget {
               const Positioned(
                 right: 4,
                 top: 4,
-                child: Icon(Icons.check_circle, color: green, size: 20),
+                child: Icon(Icons.check_circle, color: gold, size: 20),
               ),
           ],
         ),

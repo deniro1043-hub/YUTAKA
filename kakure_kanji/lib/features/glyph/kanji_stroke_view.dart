@@ -16,12 +16,13 @@ class KanjiStrokeView extends StatelessWidget {
     required this.glyph,
     this.selectedStrokeIds = const {},
     this.highlightStrokeIds = const {},
-    this.highlightColor = const Color(0xFF2EAD4B),
+    this.highlightColor = kHighlightGold,
     this.onStrokeTap,
-    this.strokeColor = const Color(0xFF3A3A3A),
-    this.selectedColor = const Color(0xFFFF8A00),
+    this.strokeColor = kStrokeSumi,
+    this.selectedColor = kSelectedShu,
     this.showGrid = false,
-    this.gridColor = const Color(0x33888888),
+    this.gridColor = const Color(0x2E7A2E2A),
+    this.gold = false,
   });
 
   final KanjiGlyph glyph;
@@ -37,6 +38,9 @@ class KanjiStrokeView extends StatelessWidget {
   final Color selectedColor;
   final bool showGrid;
   final Color gridColor;
+
+  /// true のとき字全体を金色のグラデーションで描く（クリアの演出）。
+  final bool gold;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +60,7 @@ class KanjiStrokeView extends StatelessWidget {
               selectedColor: selectedColor,
               showGrid: showGrid,
               gridColor: gridColor,
+              gold: gold,
             ),
           );
           final onTap = onStrokeTap;
@@ -75,6 +80,11 @@ class KanjiStrokeView extends StatelessWidget {
   }
 }
 
+/// 字の色（墨）・選んだ画（朱）・正解の画（金）。大正ロマンの配色に合わせる。
+const kStrokeSumi = Color(0xFF2A2320);
+const kSelectedShu = Color(0xFFD1502F);
+const kHighlightGold = Color(0xFFC9A24A);
+
 /// ウィジェット座標を字形座標（0〜1024）に変換する。
 Offset toGlyphSpace(Offset local, Size size) {
   final scale = math.min(size.width, size.height) / kGlyphSize;
@@ -90,11 +100,12 @@ class KanjiStrokePainter extends CustomPainter {
     required this.glyph,
     required this.selectedStrokeIds,
     this.highlightStrokeIds = const {},
-    this.highlightColor = const Color(0xFF2EAD4B),
+    this.highlightColor = kHighlightGold,
     required this.strokeColor,
     required this.selectedColor,
     required this.showGrid,
     required this.gridColor,
+    this.gold = false,
   });
 
   final KanjiGlyph glyph;
@@ -105,27 +116,28 @@ class KanjiStrokePainter extends CustomPainter {
   final Color selectedColor;
   final bool showGrid;
   final Color gridColor;
+  final bool gold;
 
   int _layer(int id) => highlightStrokeIds.contains(id)
       ? 2
       : selectedStrokeIds.contains(id)
-          ? 1
-          : 0;
+      ? 1
+      : 0;
 
   /// その画を塗る色。選択を解除した画は、選択前と同じ [strokeColor] に戻る
   /// （グレーなどの「解除済み」色は使わない）。
   Color colorFor(int id) => switch (_layer(id)) {
-        2 => highlightColor,
-        1 => selectedColor,
-        _ => strokeColor,
-      };
+    2 => highlightColor,
+    1 => selectedColor,
+    _ => strokeColor,
+  };
 
   /// 描画順（未選択 → 選択 → 発見演出）。テストで仕様 6.4 を確認するため公開している。
   List<int> get paintOrder => [
-        for (final layer in const [0, 1, 2])
-          for (final s in glyph.strokes)
-            if (_layer(s.id) == layer) s.id,
-      ];
+    for (final layer in const [0, 1, 2])
+      for (final s in glyph.strokes)
+        if (_layer(s.id) == layer) s.id,
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -139,10 +151,46 @@ class KanjiStrokePainter extends CustomPainter {
 
     if (showGrid) _paintGrid(canvas, scale);
 
+    if (gold) {
+      // クリアの演出：字全体を金色に（光の輪をうしろに敷く）
+      final all = Path();
+      for (final s in glyph.strokes) {
+        all.addPath(s.outline, Offset.zero);
+      }
+      canvas.drawPath(
+        all,
+        Paint()
+          ..color = const Color(0x99FFE08A)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 28),
+      );
+      canvas.drawPath(
+        all,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFFF1B0), Color(0xFFD8AD3F), Color(0xFF8A6416)],
+            stops: [0, 0.45, 1],
+          ).createShader(const Rect.fromLTWH(0, 0, kGlyphSize, kGlyphSize)),
+      );
+      canvas.restore();
+      return;
+    }
+
     final paint = Paint();
     for (final id in paintOrder) {
+      final outline = glyph.strokeById(id).outline;
+      if (_layer(id) == 2) {
+        // 正解の画は光の輪をうしろに敷いて光らせる
+        canvas.drawPath(
+          outline,
+          Paint()
+            ..color = const Color(0xAAFFE08A)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 22),
+        );
+      }
       paint.color = colorFor(id);
-      canvas.drawPath(glyph.strokeById(id).outline, paint);
+      canvas.drawPath(outline, paint);
     }
     canvas.restore();
   }
@@ -167,7 +215,8 @@ class KanjiStrokePainter extends CustomPainter {
       old.strokeColor != strokeColor ||
       old.selectedColor != selectedColor ||
       old.showGrid != showGrid ||
-      old.gridColor != gridColor;
+      old.gridColor != gridColor ||
+      old.gold != gold;
 }
 
 bool _setEquals(Set<int> a, Set<int> b) =>
