@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kakure_kanji/features/glyph/kanji_stroke_view.dart';
 import 'package:kakure_kanji/features/progress/progress_provider.dart';
 import 'package:kakure_kanji/features/progress/progress_store.dart';
+import 'package:kakure_kanji/features/sound/sound_effects.dart';
 import 'package:kakure_kanji/main.dart';
 
 import 'glyph/test_glyphs.dart';
@@ -15,12 +16,19 @@ void main() {
   setUp(rootBundle.clear);
 
   late MemoryProgressStore store;
-  setUp(() => store = MemoryProgressStore());
+  late _RecordingSounds sounds;
+  setUp(() {
+    store = MemoryProgressStore();
+    sounds = _RecordingSounds();
+  });
 
   Widget app() => ProviderScope(
-        overrides: [progressStoreProvider.overrideWith((ref) async => store)],
-        child: const KakureKanjiApp(),
-      );
+    overrides: [
+      progressStoreProvider.overrideWith((ref) async => store),
+      soundEffectsProvider.overrideWithValue(sounds),
+    ],
+    child: const KakureKanjiApp(),
+  );
 
   /// ホーム → スタート → 1ねんせい → ステージ（[code] の字）と進む。
   Future<void> goToStage(WidgetTester tester, int code) async {
@@ -35,7 +43,9 @@ void main() {
   }
 
   Future<Offset Function(double, double)> openPuzzle(
-      WidgetTester tester, int code) async {
+    WidgetTester tester,
+    int code,
+  ) async {
     tester.view.physicalSize = const Size(800, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -177,7 +187,10 @@ void main() {
     expect(view().highlightStrokeIds, isEmpty);
   });
 
-  Future<void> clearIchi(WidgetTester tester, Offset Function(double, double) at) async {
+  Future<void> clearIchi(
+    WidgetTester tester,
+    Offset Function(double, double) at,
+  ) async {
     final pts = loadTestGlyph('一').strokeById(1).medianPoints;
     final mid = pts[pts.length ~/ 2];
     await tester.tapAt(at(mid.dx, mid.dy));
@@ -268,4 +281,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('found-30446')), findsOneWidget);
   });
+
+  testWidgets('効果音：選ぶ・外す・ちがう・正解・クリア・図鑑登録の場面で鳴る', (tester) async {
+    final at = await openPuzzle(tester, 19968); // 一
+    final pts = loadTestGlyph('一').strokeById(1).medianPoints;
+    final mid = pts[pts.length ~/ 2];
+
+    await tester.tapAt(at(mid.dx, mid.dy));
+    await tester.pump();
+    await tester.tapAt(at(mid.dx, mid.dy));
+    await tester.pump();
+    expect(sounds.played, [Se.select, Se.deselect]);
+
+    await tester.tapAt(at(mid.dx, mid.dy));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('check-button')));
+    await tester.pumpAndSettle();
+    expect(sounds.played.sublist(2), [
+      Se.select,
+      Se.correct,
+      Se.clear,
+      Se.register,
+    ]);
+    expect(sounds.lightBuzzes, 1);
+    expect(sounds.clearBuzzes, 1);
+  });
+
+  testWidgets('クリアの演出中は字が金色になる', (tester) async {
+    final at = await openPuzzle(tester, 19968);
+    final pts = loadTestGlyph('一').strokeById(1).medianPoints;
+    final mid = pts[pts.length ~/ 2];
+    await tester.tapAt(at(mid.dx, mid.dy));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('check-button')));
+    // 発見演出（1.4秒）が終わってクリアの演出に入ったところ
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pump(const Duration(milliseconds: 100));
+    final view = tester.widget<KanjiStrokeView>(
+      find.byKey(const ValueKey('puzzle-kanji')),
+    );
+    expect(view.gold, isTrue);
+    await tester.pumpAndSettle();
+  });
+}
+
+class _RecordingSounds extends SoundEffects {
+  _RecordingSounds() : super(enabled: false);
+
+  final played = <Se>[];
+  var lightBuzzes = 0;
+  var clearBuzzes = 0;
+
+  @override
+  Future<void> play(Se se) async => played.add(se);
+
+  @override
+  Future<void> lightBuzz() async => lightBuzzes++;
+
+  @override
+  Future<void> clearBuzz() async => clearBuzzes++;
 }

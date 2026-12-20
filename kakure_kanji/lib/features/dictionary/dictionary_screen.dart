@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../decor/patterns.dart';
 import '../glyph/kanji_tile.dart';
 import '../judge/puzzle_repository.dart';
 import '../progress/progress_provider.dart';
@@ -30,15 +31,17 @@ class DictionaryScreen extends ConsumerWidget {
         ),
         body: catalog == null
             ? const Center(child: CircularProgressIndicator())
-            : TabBarView(
-                children: [
-                  for (final g in grades)
-                    _GradePage(
-                      kanji: catalog.grade(g)?.kanji ?? const [],
-                      total: kGradeKanjiCount[g]!,
-                      cleared: cleared.keys.toSet(),
-                    ),
-                ],
+            : AsanohaBackground(
+                child: TabBarView(
+                  children: [
+                    for (final g in grades)
+                      _GradePage(
+                        kanji: catalog.grade(g)?.kanji ?? const [],
+                        total: kGradeKanjiCount[g]!,
+                        cleared: cleared.keys.toSet(),
+                      ),
+                  ],
+                ),
               ),
       ),
     );

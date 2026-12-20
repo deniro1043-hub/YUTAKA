@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app/router.dart';
+import 'app/theme.dart';
 
 void main() {
   registerAppLicenses();
@@ -21,6 +22,16 @@ void registerAppLicenses() {
       'AnimCJK 2016-2026 Copyright FM-SH, https://github.com/parsimonhi/animCJK\n\n$text',
     );
   });
+  // 画面の文言に使うフォント（SIL Open Font License 1.1）
+  for (final (name, file) in const [
+    ('Shippori Mincho B1（フォント）', 'OFL-ShipporiMinchoB1.txt'),
+    ('Zen Kaku Gothic New（フォント）', 'OFL-ZenKakuGothicNew.txt'),
+  ]) {
+    LicenseRegistry.addLicense(() async* {
+      final text = await rootBundle.loadString('assets/licenses/$file');
+      yield LicenseEntryWithLineBreaks([name], text);
+    });
+  }
 }
 
 class KakureKanjiApp extends StatefulWidget {
@@ -40,9 +51,7 @@ class _KakureKanjiAppState extends State<KakureKanjiApp> {
     return MaterialApp.router(
       title: 'かくれ漢字',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF4CAF50)),
-      ),
+      theme: buildTaishoTheme(),
       routerConfig: _router,
     );
   }

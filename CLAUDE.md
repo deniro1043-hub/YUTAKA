@@ -29,7 +29,7 @@
 
 ## 仕様
 
-- 正式仕様は `docs/SPEC.md`（Ver.1.2）。実装はこれに従う。
+- 正式仕様は `docs/SPEC.md`（Ver.1.3）。実装はこれに従う。
 - 仕様と違う実装が必要なら、勝手に変えずユーザーに確認する。決まったら `docs/SPEC.md` の改版履歴に
   変更日・変更内容・変更理由を追記する。
 
@@ -68,6 +68,10 @@
 - `features/home/` … ホーム画面
 - `features/stage/` … 学年選択・ステージ選択（1ステージ = 1文字）
 - `features/dictionary/` … 図鑑（クリアした漢字が載る）
+- `features/decor/` … 大正ロマンの模様（矢絣の帯・麻の葉の背景）
+- `features/effects/` … 光の粒・紙吹雪
+- `features/sound/` … 効果音と振動（`soundEffectsProvider`。テストでは差し替える）
+- `app/theme.dart` … 大正ロマンの配色・フォント（`Taisho`）。色はここから使う
 - `features/progress/` … クリア記録の保存。iOS / Windows は Isar、Web 版だけブラウザ保存
   （Isar 3 は Web のビルドが通らないため。`progress_provider.dart` の条件付き import で切り替え）
 - 新しい機能は `features/<機能名>/` に追加する。
@@ -84,4 +88,9 @@
 - 問題画面の発見リストの真ん中に「全画を選択／全画を解除」ボタンがある（2026-12-01 ユーザー指示）。
 - ゲームの決まり（2026-11-27 決定）：部品漢字を全部見つけたらその字はクリア／図鑑にはクリアした字が載る／
   1ステージ = 1文字。
+- 画面の文言のフォントは `assets/fonts/` に、使う文字だけに絞って同梱している（明朝: ShipporiMincho、
+  ゴシック: ZenKakuGothic。SIL OFL）。画面の文言に新しい漢字を足したら `python3 tool/subset_fonts.py <元フォントのフォルダ>`
+  で作り直す（元フォントは Google Fonts の GitHub から取得）。
+- 効果音は `assets/sounds/*.wav`。今は `tool/make_placeholder_sounds.py` で作った**仮の音**。
+  効果音ラボのサイトは自動ダウンロードを拒否する（403）ので、本番の音はユーザーにファイルを用意してもらって差し替える。
 - ウィジェットテストでは `setUp(rootBundle.clear)` を入れる（テスト間でアセット読み込みが固まるのを防ぐ）。

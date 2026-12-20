@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/theme.dart';
+import '../decor/patterns.dart';
+import '../effects/particles.dart';
 import '../glyph/glyph_repository.dart';
 import '../glyph/kanji_glyph.dart';
 import '../glyph/kanji_stroke_view.dart';
@@ -11,11 +14,15 @@ import '../judge/part_judge.dart';
 import '../judge/puzzle_data.dart';
 import '../judge/puzzle_repository.dart';
 import '../progress/progress_provider.dart';
+import '../sound/sound_effects.dart';
 import 'found_parts.dart';
 import 'stroke_selection.dart';
 
 /// 発見演出の長さ。
 const kDiscoveryDuration = Duration(milliseconds: 1400);
+
+/// クリアの演出（字が金色に光って大きくなり、紙吹雪が舞う）を見せてから結果を出すまでの時間。
+const kClearCelebration = Duration(milliseconds: 1600);
 
 /// 問題画面（画の選択 → 部品判定 → 発見演出 → 発見リスト → 全部見つけたらクリア）。
 class PuzzleScreen extends ConsumerWidget {
@@ -81,8 +88,35 @@ class _PuzzleBodyState extends ConsumerState<_PuzzleBody>
   PartFound? _lastFound;
   String? _message;
   Timer? _messageTimer;
+  final _fx = ParticleController();
+
+  /// クリアの演出中（字を金色にして大きくする）。
+  bool _celebrating = false;
 
   String get _character => widget.puzzle.kanji;
+  SoundEffects get _se => ref.read(soundEffectsProvider);
+
+  void _toggleStroke(int id) {
+    final selection = ref.read(strokeSelectionProvider(_character).notifier);
+    final wasSelected = ref
+        .read(strokeSelectionProvider(_character))
+        .contains(id);
+    selection.toggle(id);
+    _se.play(wasSelected ? Se.deselect : Se.select);
+  }
+
+  /// 画の集まりの中心（0〜1 の相対位置）。光の粒を出す場所。
+  Offset _centerOf(Iterable<int> strokeIds) {
+    var sum = Offset.zero;
+    var n = 0;
+    for (final id in strokeIds) {
+      for (final p in widget.glyph.strokeById(id).medianPoints) {
+        sum += p;
+        n++;
+      }
+    }
+    return n == 0 ? const Offset(0.5, 0.5) : sum / (n * kGlyphSize);
+  }
 
   @override
   void dispose() {
@@ -101,10 +135,16 @@ class _PuzzleBodyState extends ConsumerState<_PuzzleBody>
 
   /// 部品を全部見つけたらクリア（2026-11-27 決定）。記録して結果を表示する。
   Future<void> _onCleared() async {
+    setState(() => _celebrating = true);
+    _se.play(Se.clear);
+    _se.clearBuzz();
+    _fx.confetti();
     final firstTime = await ref
         .read(progressProvider.notifier)
         .markCleared(_character);
+    await Future<void>.delayed(kClearCelebration);
     if (!mounted) return;
+    if (firstTime) _se.play(Se.register);
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -115,6 +155,7 @@ class _PuzzleBodyState extends ConsumerState<_PuzzleBody>
         grade: widget.puzzle.grade,
       ),
     );
+    if (mounted) setState(() => _celebrating = false);
   }
 
   void _check() {
@@ -132,14 +173,19 @@ class _PuzzleBodyState extends ConsumerState<_PuzzleBody>
           _lastFound = result;
           _message = null;
         });
+        _se.play(Se.correct);
+        _se.lightBuzz();
+        _fx.sparkle(_centerOf(result.strokeIds));
         final cleared = found.length + 1 >= widget.judge.totalParts;
         _discovery.forward(from: 0).whenComplete(() {
           if (cleared && mounted) _onCleared();
         });
       case PartAlreadyFound():
         selection.clear();
+        _se.play(Se.already);
         _showMessage('それは もう みつけたよ');
       case NoMatch():
+        _se.play(Se.wrong);
         _showMessage('ちがうみたい。もういちど えらんでみよう');
     }
   }
@@ -151,101 +197,151 @@ class _PuzzleBodyState extends ConsumerState<_PuzzleBody>
     final total = widget.judge.totalParts;
     final ids = selected.toList()..sort();
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Text(
-              'みつけた かず: ${found.length} / $total',
-              key: const ValueKey('progress-label'),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: AnimatedBuilder(
-                    animation: _discovery,
-                    builder: (context, _) {
-                      final active = _discovery.isAnimating;
-                      return Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          KanjiStrokeView(
-                            key: const ValueKey('puzzle-kanji'),
-                            glyph: widget.glyph,
-                            selectedStrokeIds: selected,
-                            highlightStrokeIds: active && _lastFound != null
-                                ? _lastFound!.strokeIds.toSet()
-                                : const {},
-                            onStrokeTap: ref
-                                .read(
-                                  strokeSelectionProvider(_character).notifier,
-                                )
-                                .toggle,
-                            showGrid: true,
-                          ),
-                          if (active && _lastFound != null)
-                            IgnorePointer(
-                              child: _DiscoveryBadge(
-                                part: _lastFound!.part.name,
-                                progress: _discovery.value,
+    return AsanohaBackground(
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Text(
+                'みつけた かず: ${found.length} / $total',
+                key: const ValueKey('progress-label'),
+                style: const TextStyle(
+                  fontFamily: Taisho.mincho,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18,
+                  color: Taisho.ebicha,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: AnimatedBuilder(
+                      animation: _discovery,
+                      builder: (context, _) {
+                        final active = _discovery.isAnimating;
+                        return Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            _Board(
+                              child: AnimatedScale(
+                                scale: _celebrating ? 1.08 : 1,
+                                duration: const Duration(milliseconds: 500),
+                                curve: Curves.easeOutBack,
+                                child: KanjiStrokeView(
+                                  key: const ValueKey('puzzle-kanji'),
+                                  glyph: widget.glyph,
+                                  selectedStrokeIds: selected,
+                                  highlightStrokeIds:
+                                      active && _lastFound != null
+                                      ? _lastFound!.strokeIds.toSet()
+                                      : const {},
+                                  onStrokeTap: _toggleStroke,
+                                  showGrid: true,
+                                  gold: _celebrating,
+                                ),
                               ),
                             ),
-                        ],
-                      );
-                    },
+                            Positioned.fill(
+                              child: ParticleLayer(controller: _fx),
+                            ),
+                            if (active && _lastFound != null)
+                              IgnorePointer(
+                                child: _DiscoveryBadge(
+                                  part: _lastFound!.part.name,
+                                  progress: _discovery.value,
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 24,
-              child: Text(
-                _message ??
-                    (ids.isEmpty
-                        ? '画をタップして えらんでね（${widget.glyph.strokeCount}画）'
-                        : 'えらんだ画: ${ids.join(', ')}'),
-                key: const ValueKey('status-label'),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 24,
+                child: Text(
+                  _message ??
+                      (ids.isEmpty
+                          ? '画をタップして えらんでね（${widget.glyph.strokeCount}画）'
+                          : 'えらんだ画: ${ids.join(', ')}'),
+                  key: const ValueKey('status-label'),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                OutlinedButton(
-                  onPressed: ids.isEmpty
-                      ? null
-                      : ref
-                            .read(strokeSelectionProvider(_character).notifier)
-                            .clear,
-                  child: const Text('えらびなおす'),
-                ),
-                const SizedBox(width: 12),
-                FilledButton(
-                  key: const ValueKey('check-button'),
-                  onPressed: ids.isEmpty ? null : _check,
-                  child: const Text('けってい'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _FoundList(
-              found: found,
-              total: total,
-              allSelected: selected.length == widget.glyph.strokeCount,
-              onSelectAll: () => ref
-                  .read(strokeSelectionProvider(_character).notifier)
-                  .toggleAll([for (final s in widget.glyph.strokes) s.id]),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  OutlinedButton(
+                    onPressed: ids.isEmpty
+                        ? null
+                        : ref
+                              .read(
+                                strokeSelectionProvider(_character).notifier,
+                              )
+                              .clear,
+                    child: const Text('えらびなおす'),
+                  ),
+                  const SizedBox(width: 12),
+                  FilledButton(
+                    key: const ValueKey('check-button'),
+                    onPressed: ids.isEmpty ? null : _check,
+                    child: const Text('けってい'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _FoundList(
+                found: found,
+                total: total,
+                allSelected: selected.length == widget.glyph.strokeCount,
+                onSelectAll: () {
+                  ref
+                      .read(strokeSelectionProvider(_character).notifier)
+                      .toggleAll([for (final s in widget.glyph.strokes) s.id]);
+                  _se.play(Se.select);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// 字を載せる台紙（生成りの紙に海老茶の枠と金の内枠）。
+class _Board extends StatelessWidget {
+  const _Board({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(6),
+    decoration: BoxDecoration(
+      color: Taisho.paper,
+      borderRadius: BorderRadius.circular(6),
+      border: Border.all(color: Taisho.ebicha, width: 2),
+      boxShadow: const [
+        BoxShadow(
+          blurRadius: 10,
+          offset: Offset(0, 4),
+          color: Color(0x22000000),
+        ),
+      ],
+    ),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: Taisho.kin, width: 1.2),
+      ),
+      child: child,
+    ),
+  );
 }
 
 /// 発見したときに、見つけた部品漢字をポップアップ表示する。
@@ -271,11 +367,11 @@ class _DiscoveryBadge extends ConsumerWidget {
           width: 180,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.95),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFF2EAD4B), width: 4),
+            color: Taisho.kon,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Taisho.kin, width: 3),
             boxShadow: const [
-              BoxShadow(blurRadius: 16, color: Color(0x33000000)),
+              BoxShadow(blurRadius: 18, color: Color(0x55000000)),
             ],
           ),
           child: Column(
@@ -284,9 +380,11 @@ class _DiscoveryBadge extends ConsumerWidget {
               const Text(
                 'みつけた！',
                 style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF2EAD4B),
+                  fontFamily: Taisho.mincho,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  color: Taisho.kinLight,
+                  letterSpacing: 2,
                 ),
               ),
               const SizedBox(height: 8),
@@ -294,10 +392,7 @@ class _DiscoveryBadge extends ConsumerWidget {
                 width: 110,
                 child: glyph == null
                     ? const SizedBox(height: 110)
-                    : KanjiStrokeView(
-                        glyph: glyph,
-                        strokeColor: const Color(0xFF2EAD4B),
-                      ),
+                    : KanjiStrokeView(glyph: glyph, gold: true),
               ),
             ],
           ),
@@ -371,13 +466,16 @@ class _FoundList extends ConsumerWidget {
     final button = SizedBox(
       height: slotSize,
       width: _buttonWidth,
-      child: FilledButton.tonal(
+      child: FilledButton(
         key: const ValueKey('select-all'),
         onPressed: onSelectAll,
         style: FilledButton.styleFrom(
+          backgroundColor: Taisho.kon,
+          foregroundColor: Taisho.kinLight,
           padding: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
+            side: const BorderSide(color: Taisho.kin, width: 2),
           ),
         ),
         child: FittedBox(child: Text(allSelected ? '全画を解除' : '全画を選択')),
@@ -402,7 +500,11 @@ class _FoundList extends ConsumerWidget {
     height: size,
     padding: EdgeInsets.all(size * 0.12),
     decoration: BoxDecoration(
-      border: Border.all(color: scheme.outlineVariant),
+      color: Taisho.paper,
+      border: Border.all(
+        color: key == null ? scheme.outlineVariant : Taisho.kin,
+        width: 2,
+      ),
       borderRadius: BorderRadius.circular(10),
     ),
     child: child,
@@ -441,9 +543,12 @@ class ResultDialog extends ConsumerWidget {
             children: [
               Text(
                 'クリア！',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF2EAD4B),
+                style: const TextStyle(
+                  fontFamily: Taisho.mincho,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 30,
+                  color: Taisho.ebicha,
+                  letterSpacing: 4,
                 ),
               ),
               const SizedBox(height: 12),
@@ -452,10 +557,7 @@ class ResultDialog extends ConsumerWidget {
                 height: 120,
                 child: glyph == null
                     ? null
-                    : KanjiStrokeView(
-                        glyph: glyph,
-                        strokeColor: const Color(0xFF2EAD4B),
-                      ),
+                    : KanjiStrokeView(glyph: glyph, gold: true),
               ),
               const SizedBox(height: 12),
               Text(firstTime ? 'ずかんに とうろく したよ！' : 'もういちど クリアしたよ！'),

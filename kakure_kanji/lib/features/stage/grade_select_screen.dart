@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/theme.dart';
+import '../decor/patterns.dart';
 import '../judge/puzzle_repository.dart';
 import '../progress/progress_provider.dart';
 
@@ -21,19 +23,21 @@ class GradeSelectScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('がくねんを えらぶ')),
       body: catalog == null
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                for (final entry in kGradeKanjiCount.entries)
-                  _GradeCard(
-                    grade: entry.key,
-                    total: entry.value,
-                    playable: catalog.stagesFor(entry.key).length,
-                    cleared: (catalog.grade(entry.key)?.kanji ?? const [])
-                        .where(cleared.containsKey)
-                        .length,
-                  ),
-              ],
+          : AsanohaBackground(
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  for (final entry in kGradeKanjiCount.entries)
+                    _GradeCard(
+                      grade: entry.key,
+                      total: entry.value,
+                      playable: catalog.stagesFor(entry.key).length,
+                      cleared: (catalog.grade(entry.key)?.kanji ?? const [])
+                          .where(cleared.containsKey)
+                          .length,
+                    ),
+                ],
+              ),
             ),
     );
   }
@@ -59,16 +63,18 @@ class _GradeCard extends StatelessWidget {
       key: ValueKey('grade-$grade'),
       child: ListTile(
         enabled: ready,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         title: Text(
           '$grade ねんせい',
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontFamily: Taisho.mincho,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: Taisho.ebicha,
+          ),
         ),
         subtitle: Text(
-          ready
-              ? 'クリア $cleared / $total（いま あそべる字: $playable）'
-              : 'じゅんびちゅう',
+          ready ? 'クリア $cleared / $total（いま あそべる字: $playable）' : 'じゅんびちゅう',
         ),
         trailing: ready ? const Icon(Icons.chevron_right) : null,
         onTap: ready ? () => context.push('/grades/$grade') : null,

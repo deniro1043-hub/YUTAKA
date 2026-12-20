@@ -1,6 +1,9 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/theme.dart';
+import '../decor/patterns.dart';
+
 /// ホーム画面（仕様 24.1）。
 ///
 /// メダル・キャラクター・設定は Phase5 以降で作るので、今は「じゅんびちゅう」。
@@ -16,52 +19,111 @@ class HomeScreen extends StatelessWidget {
           IconButton(
             tooltip: 'ライセンス',
             icon: const Icon(Icons.info_outline),
-            onPressed: () => showLicensePage(
-              context: context,
-              applicationName: 'かくれ漢字',
-            ),
+            onPressed: () =>
+                showLicensePage(context: context, applicationName: 'かくれ漢字'),
           ),
         ],
       ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                _MenuButton(
-                  key: const ValueKey('menu-start'),
-                  icon: Icons.play_arrow_rounded,
-                  label: 'スタート',
-                  primary: true,
-                  onPressed: () => context.push('/grades'),
+      body: AsanohaBackground(
+        child: Column(
+          children: [
+            const YagasuriBand(),
+            Expanded(
+              child: SafeArea(
+                top: false,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: ListView(
+                      padding: const EdgeInsets.all(24),
+                      children: [
+                        const _Title(),
+                        const SizedBox(height: 28),
+                        _MenuButton(
+                          key: const ValueKey('menu-start'),
+                          icon: Icons.play_arrow_rounded,
+                          label: 'スタート',
+                          primary: true,
+                          onPressed: () => context.push('/grades'),
+                        ),
+                        _MenuButton(
+                          key: const ValueKey('menu-dictionary'),
+                          icon: Icons.menu_book_rounded,
+                          label: 'ずかん',
+                          onPressed: () => context.push('/dictionary'),
+                        ),
+                        const _MenuButton(
+                          icon: Icons.military_tech_rounded,
+                          label: 'メダル（じゅんびちゅう）',
+                        ),
+                        const _MenuButton(
+                          icon: Icons.pets_rounded,
+                          label: 'キャラクター（じゅんびちゅう）',
+                        ),
+                        const _MenuButton(
+                          icon: Icons.settings_rounded,
+                          label: 'せってい（じゅんびちゅう）',
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                _MenuButton(
-                  key: const ValueKey('menu-dictionary'),
-                  icon: Icons.menu_book_rounded,
-                  label: 'ずかん',
-                  onPressed: () => context.push('/dictionary'),
-                ),
-                const _MenuButton(
-                  icon: Icons.military_tech_rounded,
-                  label: 'メダル（じゅんびちゅう）',
-                ),
-                const _MenuButton(
-                  icon: Icons.pets_rounded,
-                  label: 'キャラクター（じゅんびちゅう）',
-                ),
-                const _MenuButton(
-                  icon: Icons.settings_rounded,
-                  label: 'せってい（じゅんびちゅう）',
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
+}
+
+/// タイトル（明朝体の大きな題字と、金の飾り線）。
+class _Title extends StatelessWidget {
+  const _Title();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    children: [
+      Text(
+        'かくれ漢字',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontFamily: Taisho.mincho,
+          fontWeight: FontWeight.w800,
+          fontSize: 44,
+          height: 1.1,
+          color: Taisho.ebicha,
+          letterSpacing: 6,
+        ),
+      ),
+      SizedBox(height: 10),
+      _Ornament(),
+      SizedBox(height: 8),
+      Text(
+        '漢字の中に かくれた 漢字を さがそう',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 15, color: Taisho.kon),
+      ),
+    ],
+  );
+}
+
+/// 金の飾り線（◆を中央に置いた細い線）。
+class _Ornament extends StatelessWidget {
+  const _Ornament();
+
+  @override
+  Widget build(BuildContext context) => const Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      SizedBox(width: 70, child: Divider(color: Taisho.kin, thickness: 2)),
+      Padding(
+        padding: EdgeInsets.symmetric(horizontal: 8),
+        child: Icon(Icons.diamond, size: 14, color: Taisho.kin),
+      ),
+      SizedBox(width: 70, child: Divider(color: Taisho.kin, thickness: 2)),
+    ],
+  );
 }
 
 class _MenuButton extends StatelessWidget {
