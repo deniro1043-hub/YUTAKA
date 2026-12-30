@@ -76,6 +76,12 @@
   （Isar 3 は Web のビルドが通らないため。`progress_provider.dart` の条件付き import で切り替え）
 - 新しい機能は `features/<機能名>/` に追加する。
 
+## このリポジトリのスキル（`.claude/skills/`）
+
+- `kakure-kanji-web-check` … Web 版をビルドし、iPhone 相当の画面とタッチ操作で動作を確かめる手順
+- `kakure-kanji-stroke-data` … 判定データ（grade_N.json）に字を追加・修正する手順と、決定済みの解釈
+- `karpathy-guidelines` … 思い込まない・作りすぎない・関係ない所を触らない、のコーディング指針（MIT、外部から取り込み）
+
 ## メモ
 
 - Flutter 3.50 系では Material は `package:material_ui/material_ui.dart` から import する。
