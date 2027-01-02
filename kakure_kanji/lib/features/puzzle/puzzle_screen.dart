@@ -13,6 +13,8 @@ import '../glyph/kanji_stroke_view.dart';
 import '../judge/part_judge.dart';
 import '../judge/puzzle_data.dart';
 import '../judge/puzzle_repository.dart';
+import '../mascot/mascot.dart';
+import '../mascot/mascot_widgets.dart';
 import '../progress/progress_provider.dart';
 import '../sound/sound_effects.dart';
 import 'found_parts.dart';
@@ -139,9 +141,17 @@ class _PuzzleBodyState extends ConsumerState<_PuzzleBody>
     _se.play(Se.clear);
     _se.clearBuzz();
     _fx.confetti();
+    final before = ref.read(mascotProvider);
     final firstTime = await ref
         .read(progressProvider.notifier)
         .markCleared(_character);
+    final after = ref.read(mascotProvider);
+    // クリアで亀が成長したら、結果画面で見せる（仕様 22.3）
+    final grew =
+        before != null &&
+        after != null &&
+        after.gender != null &&
+        after.stage > before.stage;
     await Future<void>.delayed(kClearCelebration);
     if (!mounted) return;
     if (firstTime) _se.play(Se.register);
@@ -153,6 +163,8 @@ class _PuzzleBodyState extends ConsumerState<_PuzzleBody>
         firstTime: firstTime,
         nextKanji: widget.nextKanji,
         grade: widget.puzzle.grade,
+        grownGender: grew ? after.gender : null,
+        grownStage: grew ? after.stage : null,
       ),
     );
     if (mounted) setState(() => _celebrating = false);
@@ -519,12 +531,18 @@ class ResultDialog extends ConsumerWidget {
     required this.firstTime,
     required this.nextKanji,
     required this.grade,
+    this.grownGender,
+    this.grownStage,
   });
 
   final String character;
   final bool firstTime;
   final String? nextKanji;
   final int grade;
+
+  /// このクリアで亀が成長したときの、オス・メスと新しい段階。
+  final Gender? grownGender;
+  final int? grownStage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -561,6 +579,10 @@ class ResultDialog extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               Text(firstTime ? 'ずかんに とうろく したよ！' : 'もういちど クリアしたよ！'),
+              if (grownGender != null && grownStage != null) ...[
+                const SizedBox(height: 16),
+                MascotGrowthBanner(gender: grownGender!, stage: grownStage!),
+              ],
               const SizedBox(height: 20),
               if (next != null) ...[
                 SizedBox(

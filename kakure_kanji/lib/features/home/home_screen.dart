@@ -1,17 +1,20 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme.dart';
 import '../decor/patterns.dart';
+import '../mascot/mascot.dart';
+import '../mascot/mascot_widgets.dart';
 
 /// ホーム画面（仕様 24.1）。
 ///
-/// メダル・キャラクター・設定は Phase5 以降で作るので、今は「じゅんびちゅう」。
-class HomeScreen extends StatelessWidget {
+/// メダル・設定は Phase5 以降で作るので、今は「じゅんびちゅう」。
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('かくれ漢字'),
@@ -38,13 +41,24 @@ class HomeScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(24),
                       children: [
                         const _Title(),
-                        const SizedBox(height: 28),
+                        const SizedBox(height: 20),
+                        const MascotCard(),
+                        const SizedBox(height: 12),
                         _MenuButton(
                           key: const ValueKey('menu-start'),
                           icon: Icons.play_arrow_rounded,
                           label: 'スタート',
                           primary: true,
-                          onPressed: () => context.push('/grades'),
+                          // 初めてのときは、先にオス・メスを選ぶ（仕様 22.1）
+                          onPressed: () async {
+                            final gender = await ref.read(
+                              genderProvider.future,
+                            );
+                            if (!context.mounted) return;
+                            context.push(
+                              gender == null ? '/choose-mascot' : '/grades',
+                            );
+                          },
                         ),
                         _MenuButton(
                           key: const ValueKey('menu-dictionary'),
@@ -56,9 +70,11 @@ class HomeScreen extends StatelessWidget {
                           icon: Icons.military_tech_rounded,
                           label: 'メダル（じゅんびちゅう）',
                         ),
-                        const _MenuButton(
+                        _MenuButton(
+                          key: const ValueKey('menu-mascot'),
                           icon: Icons.pets_rounded,
-                          label: 'キャラクター（じゅんびちゅう）',
+                          label: 'キャラクター',
+                          onPressed: () => context.push('/mascot'),
                         ),
                         const _MenuButton(
                           icon: Icons.settings_rounded,

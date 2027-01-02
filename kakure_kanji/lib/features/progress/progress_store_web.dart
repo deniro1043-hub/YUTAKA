@@ -10,6 +10,7 @@ class WebProgressStore implements ProgressStore {
   WebProgressStore(this._prefs);
 
   static const _key = 'kakure_kanji.clear_records';
+  static const _genderKey = 'kakure_kanji.mascot_gender';
   final SharedPreferences _prefs;
 
   Map<String, ClearRecord> _read() {
@@ -24,6 +25,13 @@ class WebProgressStore implements ProgressStore {
 
   @override
   Future<List<ClearRecord>> loadAll() async => _read().values.toList();
+
+  @override
+  Future<String?> loadGender() async => _prefs.getString(_genderKey);
+
+  @override
+  Future<void> saveGender(String gender) =>
+      _prefs.setString(_genderKey, gender);
 
   @override
   Future<void> save(ClearRecord record) async {

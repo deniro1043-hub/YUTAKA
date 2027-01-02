@@ -74,6 +74,7 @@ flutter:
     - assets/licenses/
     - assets/json/
     - assets/sounds/
+    - assets/mascot/
 
   fonts:
     - family: ShipporiMincho
