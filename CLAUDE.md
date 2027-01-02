@@ -70,6 +70,7 @@
 - `features/dictionary/` … 図鑑（クリアした漢字が載る）
 - `features/decor/` … 大正ロマンの模様（矢絣の帯・麻の葉の背景）
 - `features/effects/` … 光の粒・紙吹雪
+- `features/mascot/` … 亀の成長（段階の計算・オス/メス選択・キャラクター画面）。画像は `assets/mascot/{female|male}_NN.webp`
 - `features/sound/` … 効果音と振動（`soundEffectsProvider`。テストでは差し替える）
 - `app/theme.dart` … 大正ロマンの配色・フォント（`Taisho`）。色はここから使う
 - `features/progress/` … クリア記録の保存。iOS / Windows は Isar、Web 版だけブラウザ保存

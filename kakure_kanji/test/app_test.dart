@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kakure_kanji/features/glyph/kanji_stroke_view.dart';
+import 'package:kakure_kanji/features/mascot/mascot.dart';
 import 'package:kakure_kanji/features/progress/progress_provider.dart';
 import 'package:kakure_kanji/features/progress/progress_store.dart';
 import 'package:kakure_kanji/features/sound/sound_effects.dart';
@@ -18,7 +19,8 @@ void main() {
   late MemoryProgressStore store;
   late _RecordingSounds sounds;
   setUp(() {
-    store = MemoryProgressStore();
+    // 亀はメスを選んだ状態から始める（選ぶ画面のテストは別にある）
+    store = MemoryProgressStore(const [], 'female');
     sounds = _RecordingSounds();
   });
 
@@ -242,7 +244,7 @@ void main() {
   testWidgets('クリア済みの字をもう一度クリアすると回数が増える', (tester) async {
     store = MemoryProgressStore([
       ClearRecord(kanji: '一', firstClearedAt: DateTime(2026), clearCount: 1),
-    ]);
+    ], 'female');
     final at = await openPuzzle(tester, 19968);
     await clearIchi(tester, at);
     expect(find.text('もういちど クリアしたよ！'), findsOneWidget);
@@ -323,6 +325,48 @@ void main() {
     );
     expect(view.gold, isTrue);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('初めてのスタートでオス・メスを選び、選んだら学年選択へ進む', (tester) async {
+    store = MemoryProgressStore(); // まだ選んでいない
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mascot-card')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('menu-start')));
+    await tester.pumpAndSettle();
+    expect(find.text('かめを えらぶ'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('choose-male')));
+    await tester.pumpAndSettle();
+    expect(await store.loadGender(), 'male');
+    expect(find.byKey(const ValueKey('grade-1')), findsOneWidget);
+
+    // ホームに戻ると亀のカードが出ている（たまご）
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mascot-card')), findsOneWidget);
+    expect(find.text('だんかい 1 / 25 ・ 1ねんせい・はる'), findsOneWidget);
+  });
+
+  testWidgets('クリアで25%に届くと、結果画面で亀の成長を見せる', (tester) async {
+    // 試し中は「今遊べる15字」が基準。3字クリア済みで、4字目（一）で25%に届く
+    store = MemoryProgressStore([
+      for (final k in ['二', '三', '十'])
+        ClearRecord(kanji: k, firstClearedAt: DateTime(2026), clearCount: 1),
+    ], 'female');
+    final at = await openPuzzle(tester, 19968);
+    await clearIchi(tester, at);
+    expect(find.byKey(const ValueKey('mascot-growth')), findsOneWidget);
+    expect(find.text('かめが せいちょうした！'), findsOneWidget);
+    expect(kTrialUsePlayableCount, isTrue);
+  });
+
+  testWidgets('成長しないクリアでは、亀の成長は出ない', (tester) async {
+    final at = await openPuzzle(tester, 19968);
+    await clearIchi(tester, at);
+    expect(find.byKey(const ValueKey('result-dialog')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mascot-growth')), findsNothing);
   });
 }
 

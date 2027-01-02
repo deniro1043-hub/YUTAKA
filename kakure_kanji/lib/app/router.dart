@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/dictionary/dictionary_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/mascot/mascot_widgets.dart';
 import '../features/puzzle/puzzle_screen.dart';
 import '../features/stage/grade_select_screen.dart';
 import '../features/stage/stage_select_screen.dart';
@@ -11,40 +12,48 @@ import '../features/stage/stage_select_screen.dart';
 ///
 /// ホーム → 学年選択 → ステージ選択 → 問題 →（結果）、別系統で図鑑。
 GoRouter createRouter({String initialLocation = '/'}) => GoRouter(
-      initialLocation: initialLocation,
+  initialLocation: initialLocation,
+  routes: [
+    GoRoute(
+      path: '/',
+      builder: (context, state) => const HomeScreen(),
       routes: [
         GoRoute(
-          path: '/',
-          builder: (context, state) => const HomeScreen(),
+          path: 'dictionary',
+          builder: (context, state) => const DictionaryScreen(),
+        ),
+        GoRoute(
+          path: 'choose-mascot',
+          builder: (context, state) => const MascotChooseScreen(),
+        ),
+        GoRoute(
+          path: 'mascot',
+          builder: (context, state) => const MascotScreen(),
+        ),
+        GoRoute(
+          path: 'grades',
+          builder: (context, state) => const GradeSelectScreen(),
           routes: [
             GoRoute(
-              path: 'dictionary',
-              builder: (context, state) => const DictionaryScreen(),
-            ),
-            GoRoute(
-              path: 'grades',
-              builder: (context, state) => const GradeSelectScreen(),
+              path: ':grade',
+              builder: (context, state) => StageSelectScreen(
+                grade: int.parse(state.pathParameters['grade']!),
+              ),
               routes: [
                 GoRoute(
-                  path: ':grade',
-                  builder: (context, state) => StageSelectScreen(
-                    grade: int.parse(state.pathParameters['grade']!),
-                  ),
-                  routes: [
-                    GoRoute(
-                      path: ':code',
-                      builder: (context, state) => PuzzleScreen(
-                        key: ValueKey(state.pathParameters['code']),
-                        character: String.fromCharCode(
-                          int.parse(state.pathParameters['code']!),
-                        ),
-                      ),
+                  path: ':code',
+                  builder: (context, state) => PuzzleScreen(
+                    key: ValueKey(state.pathParameters['code']),
+                    character: String.fromCharCode(
+                      int.parse(state.pathParameters['code']!),
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),
           ],
         ),
       ],
-    );
+    ),
+  ],
+);

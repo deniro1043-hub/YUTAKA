@@ -19,6 +19,21 @@ class ClearRecordEntity {
   late int clearCount;
 }
 
+/// Isar に保存する設定（名前と値の組）。亀のオス・メスなど。
+@collection
+class SettingEntity {
+  SettingEntity();
+
+  Id id = Isar.autoIncrement;
+
+  @Index(unique: true, replace: true)
+  late String name;
+
+  late String value;
+}
+
+const _genderSetting = 'mascot_gender';
+
 /// iOS / Windows 用の保存先（仕様 3.3: Isar）。
 class IsarProgressStore implements ProgressStore {
   IsarProgressStore(this._isar);
@@ -27,9 +42,10 @@ class IsarProgressStore implements ProgressStore {
 
   static Future<IsarProgressStore> open() async {
     final dir = await getApplicationSupportDirectory();
-    final isar = Isar.getInstance('kakure_kanji') ??
+    final isar =
+        Isar.getInstance('kakure_kanji') ??
         await Isar.open(
-          [ClearRecordEntitySchema],
+          [ClearRecordEntitySchema, SettingEntitySchema],
           directory: dir.path,
           name: 'kakure_kanji',
         );
@@ -48,6 +64,19 @@ class IsarProgressStore implements ProgressStore {
         ),
     ];
   }
+
+  @override
+  Future<String?> loadGender() async =>
+      (await _isar.settingEntitys.getByName(_genderSetting))?.value;
+
+  @override
+  Future<void> saveGender(String gender) => _isar.writeTxn(
+    () => _isar.settingEntitys.putByName(
+      SettingEntity()
+        ..name = _genderSetting
+        ..value = gender,
+    ),
+  );
 
   @override
   Future<void> save(ClearRecord record) async {
